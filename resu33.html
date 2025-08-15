@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Chiilpy Resume Builder — Free Resume Creator</title>
+  <!-- html2pdf library (for client-side PDF export) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.9.3/html2pdf.bundle.min.js"></script>
+  <style>
+    /* ---------- BASIC LAYOUT ---------- */
+    :root{
+      --bg:#0f172a; /* deep navy */
+      --card:#0b1220;
+      --accent:#7c3aed; /* violet */
+      --accent2:#06b6d4; /* cyan */
+      --muted:#94a3b8;
+      --glass: rgba(255,255,255,0.04);
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;color:#e6eef8;background:linear-gradient(180deg,#071022 0%, #07102a 60%);}
+
+    .container{max-width:1100px;margin:28px auto;padding:24px}
+    .header{display:flex;align-items:center;gap:16px}
+    .logo{display:flex;align-items:center;gap:12px}
+    .logo .mark{width:46px;height:46px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-weight:700;color:white}
+    h1{margin:0;font-size:20px}
+    p.lead{margin:4px 0 20px;color:var(--muted)}
+
+    /* STEPPER & CARD */
+    .builder{display:grid;grid-template-columns:1fr 420px;gap:20px}
+    .pane{background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));border-radius:12px;padding:18px;box-shadow:0 6px 18px rgba(2,6,23,0.6)}
+
+/* left form */
+    .steps{display:flex;flex-direction:column;gap:12px}
+    .step-card{padding:12px;border-radius:10px;background:var(--glass);border:1px solid rgba(255,255,255,0.02)}
+    .step-title{font-weight:600;margin-bottom:8px}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    input[type=text], input[type=email], input[type=tel], textarea, select, input[type=file]{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    textarea{min-height:90px;resize:vertical}
+    .row{display:flex;gap:12px}
+    .row .col{flex:1}
+
+    .controls{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+    .btn{background:linear-gradient(90deg,var(--accent),var(--accent2));color:white;padding:10px 14px;border-radius:10px;border:none;cursor:pointer;font-weight:600}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06)}
+
+    /* right preview */
+    .preview-area{height:720px;overflow:auto;padding:12px}
+    .template-switch{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+    .template-thumb{width:88px;height:110px;border-radius:8px;border:2px solid transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px}
+    .template-thumb.active{border-color:var(--accent)}
+
+    /* resume templates styling (printed area) */
+    .resume-canvas{width:100%;max-width:800px;margin:0 auto;background:white;color:#0b1220;border-radius:6px;padding:18px}
+    .r-header{display:flex;gap:16px;align-items:center}
+    .avatar{width:80px;height:80px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;color:white;font-weight:700;flex-shrink:0;overflow:hidden}
+    /* make sure any <img> inside .avatar fills the box and crops */
+    .avatar img{width:100%;height:100%;object-fit:cover;display:block;border-radius:10px}
+    .name{font-size:24px;font-weight:700}
+    .muted{color:#475569}
+
+    /* Template variants */
+    .tpl-classic .r-left{width:28%;float:left;padding-right:14px}
+    .tpl-classic .r-right{width:72%;float:left}
+    .r-section{margin-bottom:12px}
+    .chip{display:inline-block;padding:6px 8px;border-radius:999px;border:1px solid #e6eef8;margin:4px 4px 0 0;font-size:12px}
+
+    .tpl-modern .resume-canvas{font-family:Inter, sans-serif}
+    .tpl-modern .r-header{background:linear-gradient(90deg,var(--accent),var(--accent2));color:white;padding:14px;border-radius:6px}
+    .tpl-modern .avatar{background:rgba(255,255,255,0.14);}
+
+    .tpl-colorful .resume-canvas{border-top:8px solid var(--accent)}
+
+    .tpl-minimal .resume-canvas{font-family:Helvetica, Arial, sans-serif}
+
+    /* small helpers */
+    .clear{clear:both}
+    .file-list{font-size:13px;color:var(--muted)}
+
+    /* responsive */
+    @media(max-width:990px){
+      .builder{grid-template-columns:1fr}
+      .preview-area{height:auto}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="logo">
+        <div class="mark">RC</div>
+        <div>
+          <h1>Free Resume Creator</h1>
+          <p class="lead">Choose a template, fill optional fields, preview and download as PDF — all free and client-side.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="builder">
+      <!-- LEFT: Steps and form -->
+      <div class="pane">
+        <div id="stepper" class="steps">
+
+          <!-- STEP 1: Template selection -->
+          <div id="step-1" class="step-card">
+            <div class="step-title">Step 1 — Choose a template</div>
+            <div class="template-switch" id="templateSwitch">
+              <div class="template-thumb active" data-tpl="classic">Classic</div>
+              <div class="template-thumb" data-tpl="modern">Modern</div>
+              <div class="template-thumb" data-tpl="colorful">Colorful</div>
+              <div class="template-thumb" data-tpl="minimal">Minimal</div>
+            </div>
+            <p class="muted">Pick any template — it will be used to format the final resume.</p>
+            <div class="controls"><button class="btn" onclick="goToStep(2)">Continue →</button></div>
+          </div>
+
+          <!-- STEP 2: Personal details -->
+          <div id="step-2" class="step-card" style="display:none">
+            <div class="step-title">Step 2 — Personal details (optional)</div>
+
+            <!-- PROFILE PHOTO -->
+            <label>Profile Photo</label>
+            <input id="photo" type="file" accept="image/*">
+
+            <div class="row"><div class="col"><label>Name</label><input id="name" type="text" placeholder="Your full name (optional)"></div>
+            <div class="col"><label>Job Title</label><input id="title" type="text" placeholder="E.g. Frontend Developer (optional)"></div></div>
+            <div class="row"><div class="col"><label>Email</label><input id="email" type="email" placeholder="email@example.com (optional)"></div>
+            <div class="col"><label>Phone</label><input id="phone" type="tel" placeholder="+91 98765 43210 (optional)"></div></div>
+            <label>LinkedIn / Portfolio</label><input id="linkedin" type="text" placeholder="https://linkedin.com/in/username (optional)">
+            <label>Address</label><input id="address" type="text" placeholder="City, State, Country (optional)">
+            <div class="controls"><button class="btn ghost" onclick="goToStep(1)">← Back</button><button class="btn" onclick="goToStep(3)">Continue →</button></div>
+          </div>
+
+          <!-- STEP 3: Experience, skills, projects, internship uploads -->
+          <div id="step-3" class="step-card" style="display:none">
+            <div class="step-title">Step 3 — Experience, Skills & Uploads (optional)</div>
+            <label>Experience (small summary)</label>
+            <textarea id="experience" placeholder="Describe your experience (optional)"></textarea>
+            <label>Skills (comma separated)</label>
+            <input id="skills" type="text" placeholder="Python, Java, HTML, CSS (optional)">
+            <label>Projects / Internships — list or brief</label>
+            <textarea id="projects" placeholder="Project A: ...\nProject B: ... (optional)"></textarea>
+            <label>Upload project / internship PDFs (optional)</label>
+            <input id="uploads" type="file" accept="application/pdf" multiple>
+            <div class="file-list" id="fileList"></div>
+            <div class="controls"><button class="btn ghost" onclick="goToStep(2)">← Back</button><button class="btn" onclick="goToStep(4)">Continue →</button></div>
+          </div>
+
+          <!-- STEP 4: Languages & Hobbies -->
+          <div id="step-4" class="step-card" style="display:none">
+            <div class="step-title">Step 4 — Languages & Hobbies (optional)</div>
+            <label>Languages known (comma separated)</label>
+            <input id="languages" type="text" placeholder="English, Telugu, Hindi (optional)">
+            <label>Hobbies (comma separated)</label>
+            <input id="hobbies" type="text" placeholder="Reading, Coding, Football (optional)">
+            <div class="controls"><button class="btn ghost" onclick="goToStep(3)">← Back</button><button class="btn" onclick="goToStep(5)">Continue →</button></div>
+          </div>
+
+          <!-- STEP 5: About & References -->
+          <div id="step-5" class="step-card" style="display:none">
+            <div class="step-title">Step 5 — About & References (optional)</div>
+            <label>About you (short bio)</label>
+            <textarea id="about" placeholder="Write a short summary about yourself (optional)"></textarea>
+            <label>References (one per line: Name - Phone)</label>
+            <textarea id="references" placeholder="Dr. A Rao - +91 98xxxx (optional)"></textarea>
+            <div class="controls"><button class="btn ghost" onclick="goToStep(4)">← Back</button><button class="btn" onclick="goToStep(6)">Continue →</button></div>
+          </div>
+
+          <!-- STEP 6: Preview & Download -->
+          <div id="step-6" class="step-card" style="display:none">
+            <div class="step-title">Step 6 — Preview & Download</div>
+            <p class="muted">Your resume will be rendered in the chosen template on the right. All fields are optional — leave empty to skip them.</p>
+            <div style="display:flex;gap:8px;margin-top:10px;">
+              <button class="btn ghost" onclick="goToStep(5)">← Back</button>
+              <button class="btn" onclick="renderPreview()">Refresh Preview</button>
+              <button class="btn" id="downloadBtn" onclick="downloadPDF()">Download as PDF</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Preview area -->
+      <div class="pane">
+        <div class="template-switch" style="margin-bottom:6px;">
+          <div style="font-weight:600">Preview templates:</div>
+        </div>
+        <div class="preview-area">
+          <div id="previewWrapper">
+            <!-- The resume canvas will be injected here -->
+            <div id="resumeContainer" class="resume-container tpl-classic">
+              <!-- default placeholder rendered by JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p style="text-align:center;margin-top:16px;color:var(--muted);font-size:13px">All files stay in your browser. Nothing is uploaded to a server. Save the HTML file and open in any modern browser.</p>
+  </div>
+
+  <script>
+    // ---------- State ----------
+    const state = {
+      template: 'classic',
+      photo: '', // base64 data URL for uploaded profile photo
+      name: '', title: '', email:'', phone:'', linkedin:'', address:'',
+      experience:'', skills:'', projects:'', uploads:[], languages:'', hobbies:'', about:'', references:''
+    }
+
+    // template thumbnails
+    document.querySelectorAll('.template-thumb').forEach(el=>{
+      el.addEventListener('click', ()=>{
+        document.querySelectorAll('.template-thumb').forEach(x=>x.classList.remove('active'));
+        el.classList.add('active');
+        state.template = el.dataset.tpl;
+        document.getElementById('resumeContainer').className = 'resume-container tpl-'+state.template;
+        renderPreview();
+      });
+    });
+
+    // file uploads display
+    const uploadsInput = document.getElementById('uploads');
+    const fileList = document.getElementById('fileList');
+    uploadsInput.addEventListener('change', (e)=>{
+      state.uploads = Array.from(e.target.files);
+      updateFileList();
+    });
+    function updateFileList(){
+      if(state.uploads.length===0){ fileList.textContent = 'No files uploaded.'; return; }
+      fileList.innerHTML = state.uploads.map(f => `<div>• ${f.name} (${Math.round(f.size/1024)} KB)</div>`).join('');
+    }
+    updateFileList();
+
+    // profile photo upload
+    const photoInput = document.getElementById('photo');
+    if(photoInput){
+      photoInput.addEventListener('change', function(e){
+        const file = e.target.files[0];
+        if(!file) return;
+        // simple client-side validation: only images
+        if(!file.type.startsWith('image/')) { alert('Please select an image file.'); return; }
+        const reader = new FileReader();
+        reader.onload = function(evt){
+          state.photo = evt.target.result; // base64 data URL
+          renderPreview();
+        }
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // step navigation
+    function goToStep(n){
+      for(let i=1;i<=6;i++){ const el=document.getElementById('step-'+i); if(el) el.style.display = (i===n)?'block':'none'; }
+      // optional: auto-render on preview step
+      if(n===6) renderPreview();
+    }
+
+    // gather inputs
+    function gather(){
+      state.name = document.getElementById('name').value.trim();
+      state.title = document.getElementById('title').value.trim();
+      state.email = document.getElementById('email').value.trim();
+      state.phone = document.getElementById('phone').value.trim();
+      state.linkedin = document.getElementById('linkedin').value.trim();
+      state.address = document.getElementById('address').value.trim();
+      state.experience = document.getElementById('experience').value.trim();
+      state.skills = document.getElementById('skills').value.trim();
+      state.projects = document.getElementById('projects').value.trim();
+      state.languages = document.getElementById('languages').value.trim();
+      state.hobbies = document.getElementById('hobbies').value.trim();
+      state.about = document.getElementById('about').value.trim();
+      state.references = document.getElementById('references').value.trim();
+      // note: state.photo is not overwritten here (preserve uploaded image)
+    }
+
+    // render preview based on chosen template
+    function renderPreview(){
+      gather();
+      const container = document.getElementById('resumeContainer');
+      container.innerHTML = '';
+
+      // create resume element
+      const resume = document.createElement('div');
+      resume.className = 'resume-canvas';
+
+      // build header
+      const header = document.createElement('div'); header.className = 'r-header';
+
+      // avatar container (either photo or initials)
+      const avatarDiv = document.createElement('div');
+      avatarDiv.className = 'avatar';
+      if(state.photo){
+        const img = document.createElement('img');
+        img.src = state.photo;
+        img.alt = (state.name || 'Profile photo');
+        avatarDiv.appendChild(img);
+      } else {
+        avatarDiv.textContent = state.name? state.name.split(' ').map(n=>n[0]).slice(0,2).join('') : 'RC';
+      }
+
+      const meta = document.createElement('div');
+      const nameEl = document.createElement('div'); nameEl.className='name'; nameEl.textContent = state.name || 'Your Name';
+      const titleEl = document.createElement('div'); titleEl.className='muted'; titleEl.textContent = state.title || 'Your Title / Role';
+      const contact = document.createElement('div'); contact.className='muted'; contact.style.marginTop='6px';
+      contact.innerHTML = `${state.email? '&#9993; '+escapeHtml(state.email):''} ${state.phone? ' &#9742; '+escapeHtml(state.phone):''} ${state.linkedin? ' &#128279; '+escapeHtml(state.linkedin):''}`;
+      meta.appendChild(nameEl); meta.appendChild(titleEl); meta.appendChild(contact);
+      header.appendChild(avatarDiv); header.appendChild(meta);
+      resume.appendChild(header);
+
+      // depending on template, layout change
+      if(state.template==='classic'){
+        const left = document.createElement('div'); left.className='r-left';
+        // left: skills, languages, hobbies, uploads
+        if(state.skills) { const s = document.createElement('div'); s.className='r-section'; s.innerHTML = '<strong>Skills</strong><br/>' + state.skills.split(',').map(x=>`<span class="chip">${escapeHtml(x.trim())}</span>`).join(' '); left.appendChild(s); }
+        if(state.languages) { const s = document.createElement('div'); s.className='r-section'; s.innerHTML = '<strong>Languages</strong><br/>' + escapeHtml(state.languages); left.appendChild(s); }
+        if(state.hobbies) { const s = document.createElement('div'); s.className='r-section'; s.innerHTML = '<strong>Hobbies</strong><br/>' + escapeHtml(state.hobbies); left.appendChild(s); }
+        if(state.uploads.length>0){ const s = document.createElement('div'); s.className='r-section'; s.innerHTML = '<strong>Uploads</strong><br/>' + state.uploads.map(f=>`<div>${escapeHtml(f.name)}</div>`).join(''); left.appendChild(s); }
+
+        const right = document.createElement('div'); right.className='r-right';
+        if(state.experience){ const e = document.createElement('div'); e.className='r-section'; e.innerHTML = '<strong>Experience</strong><br/>' + nl2br(escapeHtml(state.experience)); right.appendChild(e); }
+        if(state.projects){ const e = document.createElement('div'); e.className='r-section'; e.innerHTML = '<strong>Projects</strong><br/>' + nl2br(escapeHtml(state.projects)); right.appendChild(e); }
+        if(state.about){ const e = document.createElement('div'); e.className='r-section'; e.innerHTML = '<strong>About</strong><br/>' + nl2br(escapeHtml(state.about)); right.appendChild(e); }
+        if(state.references){ const e = document.createElement('div'); e.className='r-section'; e.innerHTML = '<strong>References</strong><br/>' + nl2br(escapeHtml(state.references)); right.appendChild(e); }
+
+        resume.appendChild(left); resume.appendChild(right);
+        const clr = document.createElement('div'); clr.className='clear'; resume.appendChild(clr);
+      }
+
+      else if(state.template==='modern'){
+        // big colorful header already added
+        if(state.about){ const e = document.createElement('div'); e.className='r-section'; e.innerHTML = '<strong>About</strong><br/>' + nl2br(escapeHtml(state.about)); resume.appendChild(e); }
+        if(state.experience){ const e = document.createElement('div'); e.className='r-section'; e.innerHTML = '<strong>Experience</strong><br/>' + nl2br(escapeHtml(state.experience)); resume.appendChild(e); }
+        if(state.projects){ const e = document.createElement('div'); e.className='r-section'; e.innerHTML = '<strong>Projects</strong><br/>' + nl2br(escapeHtml(state.projects)); resume.appendChild(e); }
+        if(state.skills){ const e = document.createElement('div'); e.className='r-section'; e.innerHTML = '<strong>Skills</strong><br/>' + state.skills.split(',').map(x=>`<span class="chip">${escapeHtml(x.trim())}</span>`).join(' '); resume.appendChild(e); }
+        if(state.languages || state.hobbies){ const e = document.createElement('div'); e.className='r-section'; e.innerHTML = `<strong>Languages & Hobbies</strong><br/>${escapeHtml(state.languages)} ${state.hobbies? ' • '+escapeHtml(state.hobbies):''}`; resume.appendChild(e); }
+        if(state.uploads.length>0){ const s = document.createElement('div'); s.className='r-section'; s.innerHTML = '<strong>Uploads</strong><br/>' + state.uploads.map(f=>`<div>${escapeHtml(f.name)}</div>`).join(''); resume.appendChild(s); }
+        if(state.references){ const e = document.createElement('div'); e.className='r-section'; e.innerHTML = '<strong>References</strong><br/>' + nl2br(escapeHtml(state.references)); resume.appendChild(e); }
+      }
+
+      else if(state.template==='colorful'){
+        // colorful top border
+        const flex = document.createElement('div'); flex.style.display='flex'; flex.style.justifyContent='space-between';
+        const leftCol = document.createElement('div'); leftCol.style.flex='1';
+        const rightCol = document.createElement('div'); rightCol.style.flex='1';
+        leftCol.innerHTML = `<div style='margin-bottom:8px'><strong>About</strong><br/>${nl2br(escapeHtml(state.about))}</div>`;
+        rightCol.innerHTML = `<div style='margin-bottom:8px'><strong>Skills</strong><br/>${state.skills?state.skills.split(',').map(x=>`<span class="chip">${escapeHtml(x.trim())}</span>`).join(' '):''}</div>`;
+        resume.appendChild(flex); flex.appendChild(leftCol); flex.appendChild(rightCol);
+        if(state.experience){ const e = document.createElement('div'); e.className='r-section'; e.innerHTML = '<strong>Experience</strong><br/>' + nl2br(escapeHtml(state.experience)); resume.appendChild(e); }
+        if(state.projects){ const e = document.createElement('div'); e.className='r-section'; e.innerHTML = '<strong>Projects</strong><br/>' + nl2br(escapeHtml(state.projects)); resume.appendChild(e); }
+        if(state.languages){ const e = document.createElement('div'); e.className='r-section'; e.innerHTML = '<strong>Languages</strong><br/>' + escapeHtml(state.languages); resume.appendChild(e); }
+        if(state.references){ const e = document.createElement('div'); e.className='r-section'; e.innerHTML = '<strong>References</strong><br/>' + nl2br(escapeHtml(state.references)); resume.appendChild(e); }
+      }
+
+      else if(state.template==='minimal'){
+        if(state.title) resume.appendChild(createSmallLine('Title', state.title));
+        if(state.experience) resume.appendChild(createSmallLine('Experience', state.experience));
+        if(state.projects) resume.appendChild(createSmallLine('Projects', state.projects));
+        if(state.skills) resume.appendChild(createSmallLine('Skills', state.skills));
+        if(state.languages) resume.appendChild(createSmallLine('Languages', state.languages));
+        if(state.hobbies) resume.appendChild(createSmallLine('Hobbies', state.hobbies));
+        if(state.references) resume.appendChild(createSmallLine('References', state.references));
+      }
+
+      // append contact footer if provided
+      if(state.address || state.email || state.phone){
+        const foot = document.createElement('div'); foot.className='r-section'; foot.style.marginTop='12px'; foot.innerHTML = `<hr style='border:none;border-top:1px solid #eee;margin:10px 0'/>${state.address?'<div>'+escapeHtml(state.address)+'</div>':''}${state.email?'<div>'+escapeHtml(state.email)+'</div>':''}${state.phone?'<div>'+escapeHtml(state.phone)+'</div>':''}`;
+        resume.appendChild(foot);
+      }
+
+      container.appendChild(resume);
+
+      // add class for template-specific skins
+      container.className = 'resume-container tpl-'+state.template;
+    }
+
+    function createSmallLine(title, text){ const d = document.createElement('div'); d.className='r-section'; d.innerHTML = `<strong>${escapeHtml(title)}</strong><br/>${nl2br(escapeHtml(text))}`; return d }
+
+    // helper functions
+    function nl2br(s){ return (s||'').replace(/\n/g,'<br/>'); }
+    function escapeHtml(unsafe) {
+      if(!unsafe) return '';
+      return String(unsafe)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // download PDF
+    function downloadPDF(){
+      // ensure preview is up-to-date
+      renderPreview();
+      const element = document.querySelector('#resumeContainer .resume-canvas');
+      if(!element){ alert('Nothing to download — fill something or refresh preview.'); return; }
+
+      // options for html2pdf
+      const opt = {
+        margin: 10,
+        filename: (state.name? state.name.replace(/\s+/g,'_') : 'resume') + '.pdf',
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      };
+
+      // run export
+      html2pdf().set(opt).from(element).save();
+    }
+
+    // initial render
+    renderPreview();
+
+  </script>
+</body>
+</html>
